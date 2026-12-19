@@ -1,0 +1,1059 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Talentra — Database Design Hackathon Presentation</title>
+  <style>
+    :root {
+      --bg-primary: #f8fafc;
+      --bg-secondary: #f1f5f9;
+      --bg-card: rgba(255, 255, 255, 0.92);
+      --bg-card-solid: #ffffff;
+      --border-subtle: rgba(15, 23, 42, 0.10);
+      --border-accent: rgba(2, 132, 199, 0.42);
+      --text-primary: #0f172a;
+      --text-secondary: #334155;
+      --text-muted: #64748b;
+      --accent-cyan: #0284c7;
+      --accent-indigo: #4f46e5;
+      --accent-emerald: #059669;
+      --accent-amber: #b45309;
+      --accent-rose: #e11d48;
+      --code-bg: #f1f5f9;
+      --font-sans: "Segoe UI", -apple-system, BlinkMacSystemFont, Roboto, Helvetica, Arial, sans-serif;
+      --font-mono: "Cascadia Code", "Fira Code", Consolas, "Courier New", monospace;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      height: 100%;
+      width: 100%;
+      overflow: hidden;
+      background: radial-gradient(circle at 12% 10%, #e0f2fe 0%, var(--bg-primary) 48%, #eef2ff 100%);
+      color: var(--text-primary);
+      font-family: var(--font-sans);
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* Progress bar */
+    .progress-track {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 4px;
+      background: rgba(15, 23, 42, 0.08);
+      z-index: 100;
+    }
+
+    .progress-fill {
+      height: 100%;
+      width: 12.5%;
+      background: linear-gradient(90deg, var(--accent-cyan), var(--accent-indigo), var(--accent-emerald));
+      transition: width 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+      box-shadow: 0 0 10px rgba(2, 132, 199, 0.35);
+    }
+
+    /* Deck container */
+    .deck {
+      position: relative;
+      width: 100%;
+      height: calc(100vh - 72px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 28px 40px 16px;
+    }
+
+    .slide {
+      position: absolute;
+      inset: 24px 40px 12px;
+      max-width: 1280px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      opacity: 0;
+      pointer-events: none;
+      transform: translateX(36px) scale(0.985);
+      transition: opacity 0.35s ease, transform 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+      overflow-y: auto;
+      scrollbar-width: thin;
+      scrollbar-color: rgba(148, 163, 184, 0.3) transparent;
+    }
+
+    .slide.active {
+      opacity: 1;
+      pointer-events: auto;
+      transform: translateX(0) scale(1);
+    }
+
+    .slide.prev-out {
+      opacity: 0;
+      transform: translateX(-36px) scale(0.985);
+    }
+
+    /* Header & typography */
+    .eyebrow {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.78rem;
+      font-weight: 700;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--accent-cyan);
+      margin-bottom: 10px;
+    }
+
+    .eyebrow::before {
+      content: "";
+      display: inline-block;
+      width: 24px;
+      height: 2px;
+      background: linear-gradient(90deg, var(--accent-cyan), var(--accent-indigo));
+    }
+
+    h1 {
+      font-size: clamp(2.2rem, 4.4vw, 3.6rem);
+      font-weight: 800;
+      line-height: 1.1;
+      letter-spacing: -0.025em;
+      background: linear-gradient(135deg, #0f172a 10%, #0369a1 58%, #4338ca 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      margin-bottom: 16px;
+    }
+
+    h2 {
+      font-size: clamp(1.55rem, 2.7vw, 2.2rem);
+      font-weight: 750;
+      letter-spacing: -0.02em;
+      color: var(--text-primary);
+      margin-bottom: 8px;
+    }
+
+    .lead {
+      font-size: clamp(0.96rem, 1.3vw, 1.12rem);
+      color: var(--text-secondary);
+      line-height: 1.55;
+      max-width: 900px;
+      margin-bottom: 22px;
+    }
+
+    /* Grids & cards */
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 18px;
+    }
+
+    .grid-3 {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 16px;
+    }
+
+    .grid-4 {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 14px;
+    }
+
+    .card {
+      background: var(--bg-card);
+      border: 1px solid var(--border-subtle);
+      border-radius: 14px;
+      padding: 18px 20px;
+      backdrop-filter: blur(10px);
+      box-shadow: 0 4px 16px rgba(15, 23, 42, 0.05);
+      transition: border-color 0.2s ease, transform 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    .card:hover {
+      border-color: var(--border-accent);
+      box-shadow: 0 8px 22px rgba(2, 132, 199, 0.10);
+      transform: translateY(-2px);
+    }
+
+    .card-title {
+      font-size: 1.02rem;
+      font-weight: 700;
+      color: var(--text-primary);
+      margin-bottom: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .card p, .card li {
+      font-size: 0.9rem;
+      color: var(--text-secondary);
+      line-height: 1.5;
+    }
+
+    .card ul {
+      padding-left: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    /* Badges & pills */
+    .badge {
+      display: inline-block;
+      padding: 3px 9px;
+      border-radius: 999px;
+      font-size: 0.72rem;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      white-space: nowrap;
+    }
+
+    .badge-cyan { background: #e0f2fe; color: #0369a1; border: 1px solid #bae6fd; }
+    .badge-indigo { background: #e0e7ff; color: #4338ca; border: 1px solid #c7d2fe; }
+    .badge-emerald { background: #d1fae5; color: #047857; border: 1px solid #a7f3d0; }
+    .badge-amber { background: #fef3c7; color: #b45309; border: 1px solid #fde68a; }
+    .badge-rose { background: #ffe4e6; color: #be123c; border: 1px solid #fecdd3; }
+
+    /* KPI stat cards */
+    .stat-card {
+      background: linear-gradient(145deg, #ffffff, #f8fafc);
+      border: 1px solid var(--border-subtle);
+      border-radius: 14px;
+      padding: 18px 20px;
+      box-shadow: 0 4px 14px rgba(15, 23, 42, 0.05);
+    }
+
+    .stat-value {
+      font-size: clamp(1.6rem, 2.5vw, 2.2rem);
+      font-weight: 800;
+      color: var(--accent-cyan);
+      line-height: 1.1;
+      margin-bottom: 4px;
+    }
+
+    .stat-label {
+      font-size: 0.82rem;
+      color: var(--text-muted);
+      font-weight: 600;
+    }
+
+    /* Tables */
+    .table-wrap {
+      width: 100%;
+      overflow-x: auto;
+      border-radius: 14px;
+      border: 1px solid var(--border-subtle);
+      background: #ffffff;
+      box-shadow: 0 4px 16px rgba(15, 23, 42, 0.05);
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.86rem;
+      text-align: left;
+    }
+
+    thead th {
+      background: #f1f5f9;
+      color: #0369a1;
+      font-weight: 700;
+      text-transform: uppercase;
+      font-size: 0.74rem;
+      letter-spacing: 0.06em;
+      padding: 12px 14px;
+      border-bottom: 1px solid var(--border-subtle);
+    }
+
+    tbody td {
+      padding: 11px 14px;
+      color: var(--text-secondary);
+      border-bottom: 1px solid rgba(15, 23, 42, 0.07);
+      vertical-align: top;
+      line-height: 1.45;
+    }
+
+    tbody tr:last-child td {
+      border-bottom: none;
+    }
+
+    tbody tr:hover {
+      background: #f8fafc;
+    }
+
+    /* Inline code & code blocks */
+    code {
+      font-family: var(--font-mono);
+      font-size: 0.84em;
+      background: #e0f2fe;
+      color: #0369a1;
+      padding: 2px 6px;
+      border-radius: 5px;
+    }
+
+    pre {
+      font-family: var(--font-mono);
+      font-size: 0.78rem;
+      line-height: 1.5;
+      background: var(--code-bg);
+      border: 1px solid rgba(15, 23, 42, 0.12);
+      border-radius: 10px;
+      padding: 12px 14px;
+      color: #0f172a;
+      overflow-x: auto;
+      margin-top: 8px;
+    }
+
+    .kw { color: #4338ca; font-weight: 700; }
+    .tp { color: #0369a1; font-weight: 600; }
+    .str { color: #047857; }
+    .cm { color: #64748b; font-style: italic; }
+
+    /* Pipeline steps (Slide 3) */
+    .pipeline {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: 12px;
+      margin-bottom: 18px;
+    }
+
+    .step-box {
+      position: relative;
+      background: var(--bg-card);
+      border: 1px solid var(--border-subtle);
+      border-radius: 14px;
+      padding: 16px 14px;
+      box-shadow: 0 4px 14px rgba(15, 23, 42, 0.05);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .step-num {
+      width: 28px;
+      height: 28px;
+      border-radius: 8px;
+      background: linear-gradient(135deg, var(--accent-cyan), var(--accent-indigo));
+      color: #ffffff;
+      font-weight: 800;
+      font-size: 0.85rem;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .step-title {
+      font-size: 0.92rem;
+      font-weight: 700;
+      color: var(--text-primary);
+    }
+
+    .step-desc {
+      font-size: 0.81rem;
+      color: var(--text-secondary);
+      line-height: 1.45;
+    }
+
+    /* Footer navigation bar */
+    .nav-bar {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      width: 100%;
+      height: 72px;
+      background: rgba(255, 255, 255, 0.92);
+      backdrop-filter: blur(12px);
+      border-top: 1px solid var(--border-subtle);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 36px;
+      z-index: 100;
+    }
+
+    .nav-brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 0.85rem;
+      font-weight: 700;
+      color: var(--text-secondary);
+    }
+
+    .brand-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: var(--accent-emerald);
+      box-shadow: 0 0 8px rgba(5, 150, 105, 0.5);
+    }
+
+    .nav-controls {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .btn {
+      appearance: none;
+      background: #ffffff;
+      color: var(--text-primary);
+      border: 1px solid rgba(15, 23, 42, 0.16);
+      border-radius: 10px;
+      padding: 9px 18px;
+      font-size: 0.88rem;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: all 0.18s ease;
+    }
+
+    .btn:hover:not(:disabled) {
+      border-color: var(--accent-cyan);
+      background: #f0f9ff;
+      color: #0369a1;
+    }
+
+    .btn:disabled {
+      opacity: 0.4;
+      cursor: not-allowed;
+    }
+
+    .btn-primary {
+      background: linear-gradient(135deg, #0284c7, #4f46e5);
+      color: #ffffff;
+      border-color: transparent;
+    }
+
+    .btn-primary:hover:not(:disabled) {
+      background: linear-gradient(135deg, #0369a1, #4338ca);
+      color: #ffffff;
+      box-shadow: 0 4px 14px rgba(2, 132, 199, 0.30);
+    }
+
+    .slide-counter {
+      font-family: var(--font-mono);
+      font-size: 0.88rem;
+      font-weight: 700;
+      color: var(--text-secondary);
+      min-width: 68px;
+      text-align: center;
+    }
+
+    .dots {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+    }
+
+    .dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: rgba(148, 163, 184, 0.3);
+      border: none;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      padding: 0;
+    }
+
+    .dot.active {
+      width: 24px;
+      border-radius: 999px;
+      background: var(--accent-cyan);
+    }
+
+    .hero-meta {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-bottom: 26px;
+    }
+
+    .team-strip {
+      margin-top: 22px;
+      padding-top: 16px;
+      border-top: 1px solid var(--border-subtle);
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      font-size: 0.86rem;
+      color: var(--text-muted);
+    }
+
+    .team-strip strong {
+      color: var(--text-primary);
+    }
+
+    /* Responsive adjustments */
+    @media (max-width: 1024px) {
+      .deck { padding: 18px 20px 10px; }
+      .slide { inset: 16px 20px 8px; justify-content: flex-start; padding-top: 10px; }
+      .grid-4, .grid-3, .pipeline { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+
+    @media (max-width: 720px) {
+      .grid-2, .grid-3, .grid-4, .pipeline { grid-template-columns: 1fr; }
+      .nav-bar { padding: 0 16px; }
+      .nav-brand, .dots { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <div class="progress-track">
+    <div class="progress-fill" id="progressFill"></div>
+  </div>
+
+  <main class="deck" id="deck">
+    <!-- SLIDE 1: TITLE SLIDE -->
+    <section class="slide active" data-slide="1">
+      <div class="eyebrow">Northbridge Workforce Systems &bull; Database Design Hackathon</div>
+      <h1>Talentra: Recruitment, Re-engineered</h1>
+      <p class="lead">
+        A production-grade, security-first PostgreSQL operational &amp; analytical database architecture
+        engineered to unify legacy hiring pipelines at a target scale of <strong>10 million candidate profiles</strong>
+        and <strong>100 million job applications</strong>.
+      </p>
+
+      <div class="hero-meta">
+        <span class="badge badge-cyan">PostgreSQL 16 / 18+</span>
+        <span class="badge badge-indigo">Surrogate PK: BIGINT IDENTITY</span>
+        <span class="badge badge-emerald">TIMESTAMPTZ (UTC) End-to-End</span>
+        <span class="badge badge-amber">Phase 1 &amp; Phase 2 Live-Verified</span>
+      </div>
+
+      <div class="grid-4">
+        <div class="stat-card">
+          <div class="stat-value">182</div>
+          <div class="stat-label">Live PostgreSQL Tables (Incl. Partitions)</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-value">6 / 11</div>
+          <div class="stat-label">Core Modules Implemented &amp; Verified</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-value">31 / 31</div>
+          <div class="stat-label">Automated Negative &amp; Integrity Tests Passed</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-value">10M+</div>
+          <div class="stat-label">Candidate Profiles Target Scale Design</div>
+        </div>
+      </div>
+
+      <div class="team-strip">
+        <div><strong>Team:</strong> Neha (Scrum Master &amp; Admin/Profile) &bull; Thulasiram (Jobs &amp; Org) &bull; Komal (Applications &amp; Gig) &bull; Revanth (QA, Scale &amp; Integration)</div>
+        <div>Use <code>&larr;</code> / <code>&rarr;</code> keys or buttons below to navigate</div>
+      </div>
+    </section>
+
+    <!-- SLIDE 2: DATABASE WE CHOSE AND WHY -->
+    <section class="slide" data-slide="2">
+      <div class="eyebrow">Slide 02 &bull; Engine Selection</div>
+      <h2>Database We Chose &amp; Why: PostgreSQL</h2>
+      <p class="lead">
+        Talentra combines strict multi-tenant relational workflows, temporal scheduling constraints, financial
+        auditability, and high-scale search. PostgreSQL delivers native enforcement where alternatives fall back to fragile application code.
+      </p>
+
+      <div class="grid-2" style="margin-bottom: 16px;">
+        <div class="card">
+          <div class="card-title">Why PostgreSQL Wins for Talentra <span class="badge badge-emerald">Chosen</span></div>
+          <ul>
+            <li><strong>ACID &amp; Relational Integrity:</strong> Strict <code>ON DELETE RESTRICT</code>, composite FKs, deferrable self-FKs, and transactional row locking (<code>SELECT ... FOR UPDATE</code>).</li>
+            <li><strong>Temporal Concurrency (<code>btree_gist</code>):</strong> Native <code>EXCLUDE USING gist</code> prevents overlapping gig windows, recruiter mappings, and role scopes atomically.</li>
+            <li><strong>Row-Level Security (RLS):</strong> Database-enforced tenant isolation and candidate blocking via transaction-local <code>SET LOCAL</code>.</li>
+            <li><strong>CTEs, Views &amp; <code>JSONB</code>:</strong> Recursive CTEs for hierarchy cycle/depth checks, <code>security_invoker</code> views, and bounded <code>JSONB</code> for audit payloads.</li>
+            <li><strong>10M+ Scalability:</strong> Declarative range partitioning, partial indexes (<code>WHERE deleted_at IS NULL</code>), <code>pg_trgm</code> GIN, and <code>BRIN</code> indexes.</li>
+          </ul>
+        </div>
+
+        <div class="card">
+          <div class="card-title">Why Not MySQL or MongoDB? <span class="badge badge-rose">Trade-offs</span></div>
+          <div class="table-wrap" style="margin-top: 8px;">
+            <table>
+              <thead>
+                <tr>
+                  <th>Capability</th>
+                  <th>PostgreSQL</th>
+                  <th>MySQL 8</th>
+                  <th>MongoDB</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><strong>Native RLS</strong></td>
+                  <td><span class="badge badge-emerald">Built-in</span></td>
+                  <td>Not native</td>
+                  <td>App-layer only</td>
+                </tr>
+                <tr>
+                  <td><strong>GiST Exclusion</strong></td>
+                  <td><span class="badge badge-emerald">Native</span></td>
+                  <td>Unsupported</td>
+                  <td>Unsupported</td>
+                </tr>
+                <tr>
+                  <td><strong>Partial Unique Indexes</strong></td>
+                  <td><span class="badge badge-emerald">Native</span></td>
+                  <td>Workaround</td>
+                  <td>Limited</td>
+                </tr>
+                <tr>
+                  <td><strong>Complex Multi-Table Joins &amp; ACID</strong></td>
+                  <td><span class="badge badge-emerald">MVCC + CTEs</span></td>
+                  <td>Good</td>
+                  <td>Expensive <code>$lookup</code></td>
+                </tr>
+                <tr>
+                  <td><strong>Semi-Structured Audit / Prefs</strong></td>
+                  <td><span class="badge badge-emerald">Indexed JSONB</span></td>
+                  <td>JSON (weaker)</td>
+                  <td>BSON native</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 3: OUR APPROACH -->
+    <section class="slide" data-slide="3">
+      <div class="eyebrow">Slide 03 &bull; Methodology &amp; Quality Assurance</div>
+      <h2>Our Engineering Approach</h2>
+      <p class="lead">
+        Instead of relying on a single unverified draft, we combined modular human ownership with a
+        multi-LLM adversarial synthesis workflow and automated database-level integration testing.
+      </p>
+
+      <div class="pipeline">
+        <div class="step-box">
+          <div class="step-num">1</div>
+          <div class="step-title">Modular Assignment</div>
+          <div class="step-desc">Split the 11 platform modules across 4 owners with clear boundaries: Master Data, Profile, Jobs/Apps, Admin, Org, and Gig.</div>
+        </div>
+        <div class="step-box">
+          <div class="step-num">2</div>
+          <div class="step-title">3-LLM Independent Generation</div>
+          <div class="step-desc">Each module specification (Entities, Relationships, Columns, Constraints) is independently drafted across 3 LLMs to surface edge cases.</div>
+        </div>
+        <div class="step-box">
+          <div class="step-num">3</div>
+          <div class="step-title">Consolidation of Outputs</div>
+          <div class="step-desc">Best relational patterns are merged into one canonical spec enforcing <code>snake_case</code>, <code>BIGINT</code> PKs, and <code>TIMESTAMPTZ</code> UTC.</div>
+        </div>
+        <div class="step-box">
+          <div class="step-num">4</div>
+          <div class="step-title">Conflict Resolution</div>
+          <div class="step-desc">Cross-module clashes are resolved explicitly: recruiter mapping ownership (D6), shared lookups, composite FKs, and naming alignment.</div>
+        </div>
+        <div class="step-box">
+          <div class="step-num">5</div>
+          <div class="step-title">Live DB Validation</div>
+          <div class="step-desc">Every migration is executed on PostgreSQL with positive &amp; negative test suites (<code>BEGIN ... ROLLBACK</code>) proving enforcement.</div>
+        </div>
+      </div>
+
+      <div class="grid-3">
+        <div class="card">
+          <div class="card-title">Conflict Resolved: D6 Recruiter Mapping</div>
+          <p>Established <code>organisation_recruiter</code> as authoritative source of truth, atomically synced with <code>user_role</code> via <code>fn_assign_recruiter()</code>.</p>
+        </div>
+        <div class="card">
+          <div class="card-title">Conflict Resolved: Lookup Reuse</div>
+          <p>Prevented duplicate status/geography tables by centralizing <strong>86 Master Data lookups</strong> with composite <code>(country_id, id)</code> &amp; <code>(state_id, id)</code> keys.</p>
+        </div>
+        <div class="card">
+          <div class="card-title">Conflict Resolved: Gig Separation</div>
+          <p>Isolated Gig Marketplace into a 14-table subsystem to avoid polluting <code>job_requirement</code> with gig windows, handoffs, and external earnings.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 4: WHAT WE IMPLEMENTED TILL PHASE 2 -->
+    <section class="slide" data-slide="4">
+      <div class="eyebrow">Slide 04 &bull; Phase 1 &amp; Phase 2 Delivery</div>
+      <h2>What We Implemented Till Phase 2</h2>
+      <p class="lead">
+        All six foundation and core operational modules are fully designed, migrated to PostgreSQL, seeded with controlled Master Data lookups, and verified with automated test suites.
+      </p>
+
+      <div class="grid-3">
+        <div class="card">
+          <div class="card-title">Profile <span class="badge badge-cyan">22 Tables</span></div>
+          <p>Manages candidate identity, E.164 contacts, addresses, education, experience, skills, immutable <code>resume_version</code>, assessments, and activity history.</p>
+        </div>
+        <div class="card">
+          <div class="card-title">Jobs <span class="badge badge-cyan">12 Tables</span></div>
+          <p>Models <code>job_requirement</code>, headcount <code>job_position</code> capacity, required skills/qualifications, screening questionnaires, and effective-dated recruiter assignments.</p>
+        </div>
+        <div class="card">
+          <div class="card-title">Applications <span class="badge badge-cyan">20 Tables</span></div>
+          <p>Tracks end-to-end hiring pipeline from <code>job_application</code> and append-only <code>application_status_history</code> through shortlists, interviews, offers, and onboarding.</p>
+        </div>
+        <div class="card">
+          <div class="card-title">Organisation &amp; Account <span class="badge badge-indigo">7 Tables + 1 View</span></div>
+          <p>Separates tenant <code>account</code> from employer/client/institution <code>organisation</code>, encrypted tax registrations, immutable verifications, hierarchy, and recruiter mapping.</p>
+        </div>
+        <div class="card">
+          <div class="card-title">Administration <span class="badge badge-indigo">12 Tables</span></div>
+          <p>Centralizes <code>user_account</code>, Argon2id <code>user_credential</code>, 9-actor RBAC, identity sessions, append-only consent, monthly partitioned <code>audit_log</code>, and <code>user_block</code>.</p>
+        </div>
+        <div class="card">
+          <div class="card-title">Gig Marketplace <span class="badge badge-emerald">14 Tables</span></div>
+          <p>Dedicated short-term gig subsystem with worker profiles, availability, one-way applications, non-overlapping <code>gig_assignment</code>, external handoff, earnings, and ratings.</p>
+        </div>
+      </div>
+
+      <div class="card" style="margin-top: 14px; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px;">
+        <div>
+          <strong style="color: var(--accent-amber);">Shared Foundation &mdash; Master Data (86 Tables):</strong>
+          <span style="color: var(--text-secondary); font-size: 0.9rem;">
+            Unified geography (<code>country</code> &rarr; <code>state</code> &rarr; <code>city</code>), ISO <code>currency</code>, IANA <code>time_zone</code>, multilingual <code>ui_label</code> / <code>ui_translation</code>, and zero-free-text lookup codes.
+          </span>
+        </div>
+        <span class="badge badge-emerald">Zero Duplicate Entities</span>
+      </div>
+    </section>
+
+    <!-- SLIDE 5: HOW THEY WORK AND SIMPLE RELATIONS -->
+    <section class="slide" data-slide="5">
+      <div class="eyebrow">Slide 05 &bull; Core Domain Relationships</div>
+      <h2>How Modules Work Together &amp; Key Relations</h2>
+      <p class="lead">
+        Every cross-module link uses surrogate <code>BIGINT</code> foreign keys with <code>ON DELETE RESTRICT</code>, composite keys where entity alignment is critical, and effective dating for temporal memberships.
+      </p>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Relationship</th>
+              <th>Cardinality</th>
+              <th>Implementation Table / FK</th>
+              <th>Business Rule &amp; Real-World Behaviour</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>Organisation &harr; Recruiter</strong></td>
+              <td><span class="badge badge-indigo">Many-to-Many</span></td>
+              <td><code>organisation_recruiter</code><br/>(<code>organisation_id</code>, <code>recruiter_user_account_id</code>)</td>
+              <td><strong>Consultancy vs In-House:</strong> One recruiter can serve <em>multiple organisations simultaneously</em>; GiST exclusion blocks overlap only for the <em>same</em> recruiter&ndash;organisation pair.</td>
+            </tr>
+            <tr>
+              <td><strong>Organisation &rarr; Job</strong></td>
+              <td><span class="badge badge-cyan">1 : Many</span></td>
+              <td><code>job_requirement.organisation_id</code> &rarr; <code>organisation.id</code></td>
+              <td>Every job requirement is strictly owned by one canonical employer/client organisation; RLS isolates cross-tenant access.</td>
+            </tr>
+            <tr>
+              <td><strong>Profile &rarr; Application</strong></td>
+              <td><span class="badge badge-cyan">1 : Many</span></td>
+              <td><code>job_application.candidate_profile_id</code> &rarr; <code>candidate_profile.id</code></td>
+              <td>A candidate submits multiple applications over time, each pinned to an immutable <code>resume_version_id</code> snapshot.</td>
+            </tr>
+            <tr>
+              <td><strong>Job &rarr; Application</strong></td>
+              <td><span class="badge badge-cyan">1 : Many</span></td>
+              <td><code>job_application.job_requirement_id</code> &rarr; <code>job_requirement.id</code></td>
+              <td>Partial unique index <code>uq_candidate_active_application</code> prevents duplicate active applications by the same candidate to the same job.</td>
+            </tr>
+            <tr>
+              <td><strong>Recruiter &harr; Job</strong></td>
+              <td><span class="badge badge-indigo">Many-to-Many</span></td>
+              <td><code>job_recruiter_assignment</code><br/>(<code>job_requirement_id</code>, <code>recruiter_user_id</code>)</td>
+              <td>Effective-dated assignment; trigger validates the recruiter holds an active mapping in <code>organisation_recruiter</code> for the job's owning org.</td>
+            </tr>
+            <tr>
+              <td><strong>Gig &harr; Profile</strong></td>
+              <td><span class="badge badge-emerald">Decoupled 1 : 0..1</span></td>
+              <td><code>gig_worker_profile.user_account_id</code> &rarr; <code>user_account.id</code></td>
+              <td>Anchored to central <code>user_account</code> (not forced onto <code>candidate_profile</code>); a user can be a gig worker, a job seeker, or both without duplicating PII.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- SLIDE 6: SECURITY AND INTEGRITY CONSTRAINTS -->
+    <section class="slide" data-slide="6">
+      <div class="eyebrow">Slide 06 &bull; Defense-in-Depth Security</div>
+      <h2>Security &amp; Data Integrity Constraints</h2>
+      <p class="lead">
+        Security is enforced inside PostgreSQL&mdash;never solely in the UI. Every sensitive table combines role privileges, Row-Level Security, cryptographic hygiene, and referential guards.
+      </p>
+
+      <div class="grid-3">
+        <div class="card">
+          <div class="card-title">Row-Level Security (RLS) <span class="badge badge-emerald">Fail-Closed</span></div>
+          <ul>
+            <li>Enabled on <code>candidate_profile</code>, <code>job_requirement</code>, all 7 Organisation tables, and Gig tables.</li>
+            <li>Transaction-local <code>SET LOCAL</code> prevents identity leakage across pooled connections.</li>
+            <li>Active <code>user_block</code> overrides read/search permissions across all candidate paths.</li>
+          </ul>
+        </div>
+
+        <div class="card">
+          <div class="card-title">Deny-by-Default RBAC <span class="badge badge-indigo">9+ Actors</span></div>
+          <ul>
+            <li>Normalized <code>access_role</code>, <code>permission</code>, <code>user_role</code>, and <code>role_permission</code>.</li>
+            <li><code>fn_has_permission()</code> validates active account, valid session, role window, permission, and scope.</li>
+            <li>Recruiters have <strong>zero</strong> candidate-registration permissions; <code>GUEST</code> cannot persist in <code>user_role</code>.</li>
+          </ul>
+        </div>
+
+        <div class="card">
+          <div class="card-title">No PII as Primary Key <span class="badge badge-cyan">Surrogate ID</span></div>
+          <ul>
+            <li>All tables use <code>id BIGINT GENERATED ALWAYS AS IDENTITY</code>.</li>
+            <li>Natural keys (<code>login_email</code>, GST/tax HMAC) remain <code>UNIQUE</code> indexes, never PKs.</li>
+            <li>Tax IDs store ciphertext + 32-byte keyed HMAC + masked display; raw columns revoked from <code>talentra_app</code>.</li>
+          </ul>
+        </div>
+
+        <div class="card">
+          <div class="card-title">Soft Delete &amp; Append-Only <span class="badge badge-amber">Lifecycle</span></div>
+          <ul>
+            <li>Mutable tables use <code>deleted_at TIMESTAMPTZ</code> or <code>is_active BOOLEAN</code>; historical data stays intact.</li>
+            <li>17 history/audit/ledger tables (<code>audit_log</code>, <code>user_consent</code>, <code>gig_earning_reference</code>, etc.) enforce <code>REVOKE UPDATE, DELETE, TRUNCATE</code> + trigger.</li>
+          </ul>
+        </div>
+
+        <div class="card">
+          <div class="card-title">Relationship Restrictions <span class="badge badge-rose">Strict FK</span></div>
+          <ul>
+            <li><strong>Zero <code>ON DELETE CASCADE</code>:</strong> 100% <code>ON DELETE RESTRICT / ON UPDATE RESTRICT</code>.</li>
+            <li>Composite FKs enforce same-org verification, same-application gig assignments, and valid <code>country &rarr; state &rarr; city</code> geography.</li>
+          </ul>
+        </div>
+
+        <div class="card">
+          <div class="card-title">UTC &amp; Nullability Rules <span class="badge badge-cyan">Standards</span></div>
+          <ul>
+            <li>All timestamps stored as <code>TIMESTAMPTZ</code> (UTC); local schedules pair with <code>time_zone_id</code>.</li>
+            <li>Zero sentinel values (no <code>0</code> for undisclosed salary, no <code>"NA"</code>); exact <code>NUMERIC</code> for money + <code>currency_id</code>.</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 7: TRANSACTIONS, CTES, VIEWS & 10M SCALABILITY -->
+    <section class="slide" data-slide="7">
+      <div class="eyebrow">Slide 07 &bull; Concurrency &amp; 10M-Scale Engineering</div>
+      <h2>Transactions, CTEs, Views &amp; Indexing Strategy</h2>
+      <p class="lead">
+        Designed for 1M laptop benchmarks and 10M candidate / 100M application extrapolation using atomic locking, exclusion constraints, recursive CTEs, and targeted PostgreSQL index types.
+      </p>
+
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-title">Concurrency: Exclusion &amp; Atomic Locking</div>
+          <p>Database-level scheduling &amp; capacity enforcement immune to race conditions:</p>
+<pre><span class="cm">-- Prevent overlapping blocking gig assignments per worker</span>
+<span class="kw">CONSTRAINT</span> ex_gig_assignment_worker_no_overlap
+<span class="kw">EXCLUDE USING</span> gist (
+  gig_worker_profile_id <span class="kw">WITH</span> =,
+  tstzrange(start_at, end_at, <span class="str">'[)'</span>) <span class="kw">WITH</span> &amp;&amp;
+) <span class="kw">WHERE</span> (is_window_blocking = <span class="kw">TRUE</span>);
+
+<span class="cm">-- Atomic headcount &amp; request capacity via row lock</span>
+<span class="kw">SELECT</span> required_worker_count <span class="kw">FROM</span> gig_request
+<span class="kw">WHERE</span> id = p_req_id <span class="kw">FOR UPDATE</span>;</pre>
+        </div>
+
+        <div class="card">
+          <div class="card-title">Recursive CTEs &amp; Security-Invoker Views</div>
+          <p>Advisory-locked recursive CTE prevents hierarchy cycles &amp; enforces max depth 5:</p>
+<pre><span class="kw">PERFORM</span> pg_advisory_xact_lock(700001, v_acct_id);
+<span class="kw">WITH RECURSIVE</span> ancestors <span class="kw">AS</span> (
+  <span class="kw">SELECT</span> p_parent_id <span class="kw">AS</span> org_id, 1 <span class="kw">AS</span> depth
+  <span class="kw">UNION ALL</span>
+  <span class="kw">SELECT</span> h.parent_organisation_id, a.depth + 1
+  <span class="kw">FROM</span> ancestors a <span class="kw">JOIN</span> organisation_hierarchy h
+    <span class="kw">ON</span> h.child_organisation_id = a.org_id
+) <span class="kw">SELECT EXISTS</span> (<span class="kw">SELECT</span> 1 <span class="kw">FROM</span> ancestors <span class="kw">WHERE</span> org_id = p_child_id);
+
+<span class="cm">-- Derived views inherit caller RLS (no duplicate table)</span>
+<span class="kw">CREATE VIEW</span> v_account_administrator <span class="kw">WITH</span> (security_invoker = <span class="kw">true</span>) ...</pre>
+        </div>
+      </div>
+
+      <div class="grid-4" style="margin-top: 14px;">
+        <div class="card">
+          <div class="card-title" style="font-size: 0.9rem;">Partial B-Tree</div>
+          <p style="font-size: 0.82rem;"><code>WHERE deleted_at IS NULL</code> keeps hot active indexes lean across 10M profiles &amp; 100M apps.</p>
+        </div>
+        <div class="card">
+          <div class="card-title" style="font-size: 0.9rem;">GIN (<code>pg_trgm</code>)</div>
+          <p style="font-size: 0.82rem;">Sub-second multilingual UTF-8 search on <code>candidate_profile.full_name</code> &amp; <code>job_requirement.title</code>.</p>
+        </div>
+        <div class="card">
+          <div class="card-title" style="font-size: 0.9rem;">BRIN Indexes</div>
+          <p style="font-size: 0.82rem;">Tiny footprint on append-only timestamps (<code>occurred_at</code>, <code>applied_at</code>, <code>viewed_at</code>).</p>
+        </div>
+        <div class="card">
+          <div class="card-title" style="font-size: 0.9rem;">Range Partitioning</div>
+          <p style="font-size: 0.82rem;">Monthly partitions on <code>audit_log</code> &amp; <code>system_error_log</code> (plus Phase 5 <code>job_application</code> strategy).</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 8: LIVE VALIDATION & ROADMAP -->
+    <section class="slide" data-slide="8">
+      <div class="eyebrow">Slide 08 &bull; Verification &amp; Path to Full Delivery</div>
+      <h2>Live PostgreSQL Validation &amp; Next Milestones</h2>
+      <p class="lead">
+        Our design isn't theoretical&mdash;every Phase 1 and Phase 2 constraint is live-executed on PostgreSQL 18.7 with automated negative tests proving real database enforcement.
+      </p>
+
+      <div class="grid-2" style="margin-bottom: 16px;">
+        <div class="card">
+          <div class="card-title">Automated Test Suites Passing Live <span class="badge badge-emerald">31 / 31 PASS</span></div>
+          <ul>
+            <li><strong>B33 Administration (11/11):</strong> Duplicate email/credential rejection, <code>GUEST</code> block, role scope validation, 3-scope GiST overlap exclusion, append-only partitioned <code>audit_log</code>, RBAC org isolation.</li>
+            <li><strong>B34 Organisation &amp; Account (12/12):</strong> Geo composite FKs, single active <code>HEADQUARTERS</code>, 32B HMAC uniqueness, cross-org verification FK, hierarchy cycle &amp; depth &gt; 5 rejection, simultaneous multi-org recruiter, last-admin protection.</li>
+            <li><strong>B35 Gig Marketplace (8/8):</strong> Cross-org blocking gig overlap rejected, adjacent <code>[12:00, 15:00)</code> allowed, capacity lock, <code>FAVOURITE</code>/<code>BLACKLIST</code> exclusivity, append-only earnings, post-<code>COMPLETED</code> bidirectional ratings.</li>
+          </ul>
+        </div>
+
+        <div class="card">
+          <div class="card-title">Phases 3&ndash;5 Execution Roadmap <span class="badge badge-amber">In Progress</span></div>
+          <ul>
+            <li><strong>Phase 3 (3 Modules):</strong> Licences, Seats, Devices &amp; Concurrent Sessions; Sourcing &amp; Consultant Requests; Subscriptions, Wallet Ledger (append-only) &amp; Payments.</li>
+            <li><strong>Phase 4 (2 Modules):</strong> Notifications, Preferences &amp; Community; Analytics Star Schema &amp; Reporting Marts (<code>analytics.dw_*</code>, <code>analytics.mart_*</code>).</li>
+            <li><strong>Phase 5 (Scale &amp; Defence):</strong> Streaming Python <code>COPY</code> seed (<strong>1M profiles, 100K jobs, 5M applications</strong>), <code>EXPLAIN (ANALYZE, BUFFERS)</code> p50/p95/p99 benchmarks, 10M/100M extrapolation, and timed <code>pg_dump</code>/<code>pg_restore</code> RTO drill.</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="card" style="text-align: center; background: linear-gradient(135deg, #e0f2fe, #e0e7ff); border-color: var(--border-accent);">
+        <strong style="font-size: 1.05rem; color: #0f172a;">Thank You &mdash; Ready for Panel Q&amp;A &amp; Live PostgreSQL Schema Walkthrough</strong>
+        <p style="margin-top: 4px; font-size: 0.88rem; color: #334155;">
+          Talentra Database Architecture &bull; Northbridge Workforce Systems Hackathon
+        </p>
+      </div>
+    </section>
+  </main>
+
+  <!-- Navigation Footer -->
+  <footer class="nav-bar">
+    <div class="nav-brand">
+      <span class="brand-dot"></span>
+      <span>TALENTRA &bull; PostgreSQL Architecture</span>
+      <a href="architecture_visualizer.html" style="margin-left:10px;text-decoration:none;color:#0284c7;background:#f0f9ff;border:1px solid #bae6fd;padding:4px 10px;border-radius:8px;font-size:0.78rem;font-weight:700;">Interactive Explorer &rarr;</a>
+    </div>
+
+    <div class="dots" id="dots" aria-label="Slide navigation dots"></div>
+
+    <div class="nav-controls">
+      <button class="btn" id="prevBtn" type="button" aria-label="Previous slide">&larr; Prev</button>
+      <span class="slide-counter" id="slideCounter">1 / 8</span>
+      <button class="btn btn-primary" id="nextBtn" type="button" aria-label="Next slide">Next &rarr;</button>
+    </div>
+  </footer>
+
+  <script>
+    (function () {
+      const slides = Array.from(document.querySelectorAll('.slide'));
+      const total = slides.length;
+      let current = 0;
+
+      const prevBtn = document.getElementById('prevBtn');
+      const nextBtn = document.getElementById('nextBtn');
+      const counter = document.getElementById('slideCounter');
+      const progressFill = document.getElementById('progressFill');
+      const dotsContainer = document.getElementById('dots');
+
+      // Build clickable dot indicators
+      slides.forEach((_, idx) => {
+        const dot = document.createElement('button');
+        dot.className = 'dot' + (idx === 0 ? ' active' : '');
+        dot.type = 'button';
+        dot.setAttribute('aria-label', 'Go to slide ' + (idx + 1));
+        dot.addEventListener('click', () => goTo(idx));
+        dotsContainer.appendChild(dot);
+      });
+
+      const dots = Array.from(dotsContainer.querySelectorAll('.dot'));
+
+      function goTo(index) {
+        if (index < 0 || index >= total || index === current) return;
+        const goingForward = index > current;
+
+        slides[current].classList.remove('active');
+        if (goingForward) {
+          slides[current].classList.add('prev-out');
+        } else {
+          slides[current].classList.remove('prev-out');
+        }
+
+        current = index;
+        slides.forEach((s, i) => {
+          s.classList.toggle('active', i === current);
+          if (i < current) s.classList.add('prev-out');
+          else s.classList.remove('prev-out');
+        });
+
+        updateUI();
+      }
+
+      function updateUI() {
+        counter.textContent = (current + 1) + ' / ' + total;
+        progressFill.style.width = (((current + 1) / total) * 100) + '%';
+        prevBtn.disabled = current === 0;
+        nextBtn.disabled = current === total - 1;
+        dots.forEach((d, i) => d.classList.toggle('active', i === current));
+      }
+
+      prevBtn.addEventListener('click', () => goTo(current - 1));
+      nextBtn.addEventListener('click', () => goTo(current + 1));
+
+      // Keyboard navigation
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'ArrowRight' || e.key === 'PageDown' || e.key === ' ') {
+          if (e.key === ' ') e.preventDefault();
+          goTo(current + 1);
+        } else if (e.key === 'ArrowLeft' || e.key === 'PageUp') {
+          goTo(current - 1);
+        } else if (e.key === 'Home') {
+          goTo(0);
+        } else if (e.key === 'End') {
+          goTo(total - 1);
+        }
+      });
+
+      // Touch swipe navigation for mobile/tablets
+      let touchStartX = 0;
+      document.addEventListener('touchstart', (e) => {
+        touchStartX = e.changedTouches[0].screenX;
+      }, { passive: true });
+
+      document.addEventListener('touchend', (e) => {
+        const diff = e.changedTouches[0].screenX - touchStartX;
+        if (Math.abs(diff) > 50) {
+          if (diff < 0) goTo(current + 1);
+          else goTo(current - 1);
+        }
+      }, { passive: true });
+
+      updateUI();
+    })();
+  </script>
+</body>
+</html>
