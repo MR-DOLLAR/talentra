@@ -1,0 +1,1272 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Talentra — Interactive Database Architecture &amp; Progress Visualizer</title>
+  <style>
+    :root {
+      --bg: #f8fafc;
+      --bg-panel: #ffffff;
+      --bg-subtle: #f1f5f9;
+      --border: rgba(15, 23, 42, 0.10);
+      --border-strong: rgba(2, 132, 199, 0.45);
+      --text: #0f172a;
+      --text-2: #334155;
+      --text-muted: #64748b;
+      --blue: #0284c7;
+      --indigo: #4f46e5;
+      --emerald: #059669;
+      --amber: #d97706;
+      --rose: #e11d48;
+      --violet: #7c3aed;
+      --shadow-sm: 0 2px 8px rgba(15, 23, 42, 0.05);
+      --shadow-md: 0 10px 28px rgba(15, 23, 42, 0.08);
+      --shadow-3d: 0 14px 28px rgba(2, 132, 199, 0.14), 0 4px 10px rgba(15, 23, 42, 0.06);
+      --font-sans: "Segoe UI", -apple-system, BlinkMacSystemFont, Roboto, Helvetica, Arial, sans-serif;
+      --font-mono: "Cascadia Code", "Fira Code", Consolas, monospace;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    html, body {
+      min-height: 100%;
+      background: radial-gradient(circle at 10% 5%, #e0f2fe 0%, var(--bg) 45%, #eef2ff 100%);
+      color: var(--text);
+      font-family: var(--font-sans);
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* Top Header */
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 50;
+      background: rgba(255, 255, 255, 0.92);
+      backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border);
+      padding: 14px 28px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .brand-logo {
+      width: 38px;
+      height: 38px;
+      border-radius: 11px;
+      background: linear-gradient(135deg, var(--blue), var(--indigo));
+      color: #fff;
+      font-weight: 800;
+      font-size: 1.05rem;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 4px 12px rgba(79, 70, 229, 0.25);
+    }
+
+    .brand h1 {
+      font-size: 1.12rem;
+      font-weight: 800;
+      letter-spacing: -0.015em;
+    }
+
+    .brand p {
+      font-size: 0.78rem;
+      color: var(--text-muted);
+    }
+
+    .top-actions {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+
+    .search-box {
+      position: relative;
+      display: flex;
+      align-items: center;
+    }
+
+    .search-box input {
+      width: 260px;
+      padding: 8px 14px 8px 34px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--bg-subtle);
+      color: var(--text);
+      font-size: 0.85rem;
+      outline: none;
+      transition: all 0.2s ease;
+    }
+
+    .search-box input:focus {
+      background: #fff;
+      border-color: var(--blue);
+      box-shadow: 0 0 0 3px rgba(2, 132, 199, 0.14);
+    }
+
+    .search-icon {
+      position: absolute;
+      left: 11px;
+      color: var(--text-muted);
+      font-size: 0.85rem;
+      pointer-events: none;
+    }
+
+    .nav-link {
+      text-decoration: none;
+      background: #fff;
+      color: var(--text);
+      border: 1px solid var(--border);
+      padding: 8px 14px;
+      border-radius: 10px;
+      font-size: 0.83rem;
+      font-weight: 600;
+      transition: all 0.18s ease;
+    }
+
+    .nav-link:hover {
+      border-color: var(--blue);
+      color: var(--blue);
+      background: #f0f9ff;
+    }
+
+    /* Progress & KPI Strip */
+    .kpi-strip {
+      max-width: 1460px;
+      margin: 18px auto 0;
+      padding: 0 28px;
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: 12px;
+    }
+
+    .kpi {
+      background: var(--bg-panel);
+      border: 1px solid var(--border);
+      border-radius: 13px;
+      padding: 13px 16px;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .kpi-val {
+      font-size: 1.45rem;
+      font-weight: 800;
+      color: var(--blue);
+      line-height: 1.15;
+    }
+
+    .kpi-lbl {
+      font-size: 0.76rem;
+      font-weight: 600;
+      color: var(--text-muted);
+      margin-top: 3px;
+    }
+
+    .prog-bar {
+      width: 100%;
+      height: 7px;
+      background: #e2e8f0;
+      border-radius: 999px;
+      overflow: hidden;
+      margin-top: 8px;
+    }
+
+    .prog-fill {
+      height: 100%;
+      width: 54.5%;
+      background: linear-gradient(90deg, var(--emerald), var(--blue), var(--indigo));
+      border-radius: 999px;
+    }
+
+    /* Filter Bar */
+    .filter-bar {
+      max-width: 1460px;
+      margin: 14px auto 0;
+      padding: 0 28px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .filter-pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .pill {
+      appearance: none;
+      border: 1px solid var(--border);
+      background: #fff;
+      color: var(--text-2);
+      padding: 6px 14px;
+      border-radius: 999px;
+      font-size: 0.8rem;
+      font-weight: 650;
+      cursor: pointer;
+      transition: all 0.18s ease;
+    }
+
+    .pill:hover { border-color: var(--blue); color: var(--blue); }
+
+    .pill.active {
+      background: linear-gradient(135deg, var(--blue), var(--indigo));
+      color: #fff;
+      border-color: transparent;
+      box-shadow: 0 3px 10px rgba(2, 132, 199, 0.28);
+    }
+
+    .legend {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      font-size: 0.78rem;
+      color: var(--text-muted);
+      font-weight: 600;
+    }
+
+    .legend-dot {
+      display: inline-block;
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      margin-right: 5px;
+    }
+
+    /* Main Workspace Split */
+    .workspace {
+      max-width: 1460px;
+      margin: 16px auto 28px;
+      padding: 0 28px;
+      display: grid;
+      grid-template-columns: 1.18fr 0.92fr;
+      gap: 20px;
+      align-items: start;
+    }
+
+    /* Interactive 3D-feel Map Stage */
+    .stage-card {
+      background: var(--bg-panel);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 18px;
+      box-shadow: var(--shadow-md);
+      position: relative;
+      overflow: hidden;
+    }
+
+    .stage-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 14px;
+      gap: 10px;
+    }
+
+    .stage-title {
+      font-size: 0.96rem;
+      font-weight: 750;
+      color: var(--text);
+    }
+
+    .stage-hint {
+      font-size: 0.76rem;
+      color: var(--text-muted);
+    }
+
+    .canvas-wrap {
+      position: relative;
+      min-height: 620px;
+      border-radius: 14px;
+      background:
+        radial-gradient(circle at 50% 45%, rgba(224, 242, 254, 0.65) 0%, rgba(248, 250, 252, 0.95) 70%),
+        linear-gradient(to right, rgba(15, 23, 42, 0.035) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(15, 23, 42, 0.035) 1px, transparent 1px);
+      background-size: 100% 100%, 28px 28px, 28px 28px;
+      border: 1px solid rgba(15, 23, 42, 0.07);
+      padding: 18px;
+      perspective: 1100px;
+    }
+
+    svg.links-layer {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 1;
+    }
+
+    .link-line {
+      fill: none;
+      stroke: #cbd5e1;
+      stroke-width: 1.8;
+      stroke-dasharray: 5 5;
+      transition: stroke 0.25s ease, stroke-width 0.25s ease, opacity 0.25s ease;
+      opacity: 0.65;
+    }
+
+    .link-line.highlight {
+      stroke: var(--blue);
+      stroke-width: 2.8;
+      stroke-dasharray: none;
+      opacity: 1;
+      filter: drop-shadow(0 0 4px rgba(2, 132, 199, 0.4));
+    }
+
+    .nodes-grid {
+      position: relative;
+      z-index: 2;
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 14px;
+    }
+
+    .phase-divider {
+      grid-column: 1 / -1;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 0.72rem;
+      font-weight: 800;
+      letter-spacing: 0.09em;
+      text-transform: uppercase;
+      color: var(--text-muted);
+      margin-top: 6px;
+    }
+
+    .phase-divider::after {
+      content: "";
+      flex: 1;
+      height: 1px;
+      background: rgba(15, 23, 42, 0.1);
+    }
+
+    /* Interactive 3D Module Node */
+    .mod-node {
+      background: #ffffff;
+      border: 1.5px solid rgba(15, 23, 42, 0.10);
+      border-radius: 14px;
+      padding: 14px 14px 12px;
+      cursor: pointer;
+      position: relative;
+      box-shadow: 0 6px 14px rgba(15, 23, 42, 0.06);
+      transform-style: preserve-3d;
+      transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.22s ease, border-color 0.22s ease, opacity 0.2s ease;
+    }
+
+    .mod-node:hover {
+      transform: translateY(-4px) rotateX(2.5deg) rotateY(-2deg);
+      box-shadow: var(--shadow-3d);
+      border-color: var(--blue);
+    }
+
+    .mod-node.selected {
+      border-color: var(--indigo);
+      background: linear-gradient(155deg, #ffffff 45%, #eef2ff 100%);
+      box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.18), var(--shadow-3d);
+      transform: translateY(-3px);
+    }
+
+    .mod-node.dimmed {
+      opacity: 0.32;
+    }
+
+    .mod-node.upcoming {
+      border-style: dashed;
+      background: rgba(255, 255, 255, 0.72);
+    }
+
+    .mod-node.connected {
+      border-color: var(--blue);
+      box-shadow: 0 0 0 2px rgba(2, 132, 199, 0.18);
+    }
+
+    .mod-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      margin-bottom: 6px;
+    }
+
+    .mod-num {
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      font-weight: 800;
+      color: var(--text-muted);
+    }
+
+    .mod-name {
+      font-size: 0.92rem;
+      font-weight: 750;
+      color: var(--text);
+      margin-bottom: 4px;
+      line-height: 1.25;
+    }
+
+    .mod-meta {
+      font-size: 0.75rem;
+      color: var(--text-muted);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-top: 8px;
+      padding-top: 7px;
+      border-top: 1px solid rgba(15, 23, 42, 0.06);
+    }
+
+    .mod-count {
+      font-family: var(--font-mono);
+      font-weight: 700;
+      color: var(--blue);
+    }
+
+    /* Badges */
+    .badge {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 0.67rem;
+      font-weight: 750;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      white-space: nowrap;
+    }
+
+    .b-done { background: #d1fae5; color: #047857; border: 1px solid #a7f3d0; }
+    .b-next { background: #fef3c7; color: #b45309; border: 1px solid #fde68a; }
+    .b-blue { background: #e0f2fe; color: #0369a1; border: 1px solid #bae6fd; }
+    .b-indigo { background: #e0e7ff; color: #4338ca; border: 1px solid #c7d2fe; }
+    .b-rose { background: #ffe4e6; color: #be123c; border: 1px solid #fecdd3; }
+    .b-gray { background: #f1f5f9; color: #475569; border: 1px solid #cbd5e1; }
+
+    /* Inspector Panel (Right Side) */
+    .inspector {
+      background: var(--bg-panel);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      box-shadow: var(--shadow-md);
+      overflow: hidden;
+      position: sticky;
+      top: 84px;
+      max-height: calc(100vh - 104px);
+      display: flex;
+      flex-direction: column;
+    }
+
+    .insp-head {
+      padding: 18px 20px 14px;
+      background: linear-gradient(135deg, #f0f9ff, #eef2ff);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .insp-head h2 {
+      font-size: 1.2rem;
+      font-weight: 800;
+      margin: 6px 0 4px;
+      color: var(--text);
+    }
+
+    .insp-sub {
+      font-size: 0.82rem;
+      color: var(--text-2);
+      line-height: 1.45;
+    }
+
+    .tabs {
+      display: flex;
+      background: #f8fafc;
+      border-bottom: 1px solid var(--border);
+      padding: 0 12px;
+      gap: 4px;
+    }
+
+    .tab-btn {
+      appearance: none;
+      background: transparent;
+      border: none;
+      border-bottom: 2.5px solid transparent;
+      padding: 11px 14px;
+      font-size: 0.82rem;
+      font-weight: 700;
+      color: var(--text-muted);
+      cursor: pointer;
+      transition: all 0.18s ease;
+    }
+
+    .tab-btn:hover { color: var(--blue); }
+
+    .tab-btn.active {
+      color: var(--indigo);
+      border-bottom-color: var(--indigo);
+    }
+
+    .insp-body {
+      padding: 16px 20px 20px;
+      overflow-y: auto;
+      flex: 1;
+      scrollbar-width: thin;
+    }
+
+    .highlight-list {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+      margin-top: 10px;
+    }
+
+    .highlight-list li {
+      background: #f8fafc;
+      border: 1px solid rgba(15, 23, 42, 0.08);
+      border-left: 3px solid var(--blue);
+      border-radius: 9px;
+      padding: 10px 12px;
+      font-size: 0.84rem;
+      color: var(--text-2);
+      line-height: 1.45;
+    }
+
+    .tbl-card {
+      background: #f8fafc;
+      border: 1px solid rgba(15, 23, 42, 0.09);
+      border-radius: 11px;
+      padding: 11px 13px;
+      margin-bottom: 10px;
+      cursor: pointer;
+      transition: all 0.18s ease;
+    }
+
+    .tbl-card:hover {
+      background: #ffffff;
+      border-color: var(--blue);
+      box-shadow: var(--shadow-sm);
+    }
+
+    .tbl-card.match {
+      border-color: var(--amber);
+      background: #fffbeb;
+    }
+
+    .tbl-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .tbl-name {
+      font-family: var(--font-mono);
+      font-size: 0.86rem;
+      font-weight: 750;
+      color: #0369a1;
+    }
+
+    .tbl-why {
+      margin-top: 6px;
+      font-size: 0.82rem;
+      color: var(--text-2);
+      line-height: 1.45;
+    }
+
+    .tbl-why strong { color: var(--text); }
+
+    .rel-card {
+      background: #f8fafc;
+      border: 1px solid rgba(15, 23, 42, 0.08);
+      border-radius: 10px;
+      padding: 10px 12px;
+      margin-bottom: 9px;
+      font-size: 0.82rem;
+    }
+
+    .rel-flow {
+      font-family: var(--font-mono);
+      font-size: 0.8rem;
+      font-weight: 700;
+      color: var(--text);
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-bottom: 4px;
+    }
+
+    .rel-arrow { color: var(--indigo); font-weight: 800; }
+
+    code {
+      font-family: var(--font-mono);
+      font-size: 0.84em;
+      background: #e0f2fe;
+      color: #0369a1;
+      padding: 1px 5px;
+      border-radius: 4px;
+    }
+
+    .section-lbl {
+      font-size: 0.74rem;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--text-muted);
+      margin: 14px 0 8px;
+    }
+
+    .section-lbl:first-child { margin-top: 0; }
+
+    @media (max-width: 1120px) {
+      .workspace { grid-template-columns: 1fr; }
+      .inspector { position: static; max-height: none; }
+      .kpi-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+
+    @media (max-width: 720px) {
+      .nodes-grid { grid-template-columns: 1fr; }
+      .search-box input { width: 100%; }
+      .topbar { padding: 12px 16px; }
+      .kpi-strip, .filter-bar, .workspace { padding: 0 16px; }
+    }
+  </style>
+</head>
+<body>
+  <!-- TOP NAVIGATION -->
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-logo">T</div>
+      <div>
+        <h1>Talentra &mdash; Interactive Architecture &amp; Progress Explorer</h1>
+        <p>PostgreSQL 18.7 Live Schema &bull; 11 Modules &bull; Click any module to inspect tables, rationales &amp; relationships</p>
+      </div>
+    </div>
+    <div class="top-actions">
+      <div class="search-box">
+        <span class="search-icon">&#128269;</span>
+        <input id="searchInput" type="text" placeholder="Search any table (e.g. gig_assignment)..." />
+      </div>
+      <a class="nav-link" href="presentation.html">&larr; Back to Slide Deck</a>
+    </div>
+  </header>
+
+  <!-- KPI PROGRESS STRIP -->
+  <section class="kpi-strip">
+    <div class="kpi">
+      <div class="kpi-val" style="color: var(--emerald);">6 / 11</div>
+      <div class="kpi-lbl">Modules Live-Verified (Phase 1 &amp; 2)</div>
+      <div class="prog-bar"><div class="prog-fill"></div></div>
+    </div>
+    <div class="kpi">
+      <div class="kpi-val">182</div>
+      <div class="kpi-lbl">Live PostgreSQL Tables (Incl. Partitions)</div>
+    </div>
+    <div class="kpi">
+      <div class="kpi-val" style="color: var(--indigo);">264</div>
+      <div class="kpi-lbl">Validated Business Relationships</div>
+    </div>
+    <div class="kpi">
+      <div class="kpi-val" style="color: var(--emerald);">31 / 31</div>
+      <div class="kpi-lbl">Negative &amp; Concurrency Tests Passed</div>
+    </div>
+    <div class="kpi">
+      <div class="kpi-val" style="color: var(--amber);">10M+</div>
+      <div class="kpi-lbl">Target Scale (1M Laptop Seed Next)</div>
+    </div>
+  </section>
+
+  <!-- PHASE FILTER BAR -->
+  <section class="filter-bar">
+    <div class="filter-pills" id="phaseFilters">
+      <button class="pill active" data-phase="all">All 11 Modules</button>
+      <button class="pill" data-phase="1">Phase 1: Common (3)</button>
+      <button class="pill" data-phase="2">Phase 2: Individual (3)</button>
+      <button class="pill" data-phase="3">Phase 3: Upcoming (3)</button>
+      <button class="pill" data-phase="4">Phase 4: Upcoming (2)</button>
+    </div>
+    <div class="legend">
+      <span><span class="legend-dot" style="background: var(--emerald);"></span>Implemented &amp; Verified</span>
+      <span><span class="legend-dot" style="background: var(--amber);"></span>Upcoming (Phases 3&ndash;4)</span>
+      <span><span class="legend-dot" style="background: var(--blue);"></span>Connected Module</span>
+    </div>
+  </section>
+
+  <!-- MAIN WORKSPACE -->
+  <main class="workspace">
+    <!-- LEFT: INTERACTIVE 3D-FEEL MODULE TOPOLOGY -->
+    <section class="stage-card">
+      <div class="stage-header">
+        <div class="stage-title">Interactive Module Topology (Click to Inspect)</div>
+        <div class="stage-hint" id="connectionSummary">Showing cross-module foreign-key dependencies</div>
+      </div>
+      <div class="canvas-wrap" id="canvasWrap">
+        <svg class="links-layer" id="linksSvg"></svg>
+        <div class="nodes-grid" id="nodesGrid"></div>
+      </div>
+    </section>
+
+    <!-- RIGHT: MODULE INSPECTOR -->
+    <aside class="inspector" id="inspector">
+      <div class="insp-head" id="inspHead"></div>
+      <div class="tabs" id="inspTabs">
+        <button class="tab-btn active" data-tab="overview">Overview &amp; Highlights</button>
+        <button class="tab-btn" data-tab="tables">Tables &amp; Why Taken</button>
+        <button class="tab-btn" data-tab="relations">Relationships</button>
+      </div>
+      <div class="insp-body" id="inspBody"></div>
+    </aside>
+  </main>
+
+  <script>
+    const MODULES = [
+      {
+        id: "master_data",
+        num: "01",
+        name: "Master Data",
+        phase: 1,
+        status: "done",
+        owner: "Team (Neha / Revanth)",
+        countLabel: "86 Tables",
+        summary: "Centralized zero-free-text reference foundation shared by every Talentra module: geography hierarchy, ISO currencies, IANA timezones, skills, multilingual UI translations, and controlled enumerations.",
+        connectsTo: ["profile", "jobs_apps", "administration", "organisation", "gig_marketplace"],
+        highlights: [
+          "Zero duplicate lookups across all 6 implemented modules—every status, type, and category uses a stable code + display_order >= 0.",
+          "Composite geography keys: state(country_id, id) and city(state_id, id) prevent invalid state-country or city-state combinations at the DB level.",
+          "Multilingual UI support via ui_label + ui_translation + fn_resolve_ui_label() with English default fallback (Rule Group 7).",
+          "All 86 lookup tables are live-seeded and protected with ON DELETE RESTRICT; inactive rows use is_active = FALSE."
+        ],
+        tables: [
+          { name: "country / state / city", area: "Geography (3)", life: "Reference", pii: "Public", why: "Enforces strict hierarchical geography via composite FKs (country_id, state_id) and (state_id, city_id) across Profile, Jobs, Organisation, and Gig." },
+          { name: "ui_label & ui_translation", area: "Multilingual UI (2)", life: "Reference", pii: "Public", why: "Required by Docket Rule Group 3 & 7 so UI keys are never displayed raw and every supported language (EN, HI, TA, TE, AR) resolves with fallback." },
+          { name: "currency & time_zone", area: "Standards (2)", life: "Reference", pii: "Public", why: "Pairs ISO 4217 currency with every NUMERIC monetary column and IANA timezone with local gig/interview scheduling." },
+          { name: "skill / qualification / job_role / industry / language", area: "Shared Taxonomy (8)", life: "Reference", pii: "Public", why: "Standardizes candidate profiles, job requirements, and gig services with pg_trgm GIN search on skill & city names." },
+          { name: "Profile Lookups (16 tables)", area: "Profile Domain", life: "Reference", pii: "Public", why: "gender, profile_visibility, profile_status, contact_type, address_type, coordinate_source, grade_type, assessment_type, project_outcome, etc." },
+          { name: "Jobs & Apps Lookups (20 tables)", area: "Hiring Domain", life: "Reference", pii: "Public", why: "job_status, publish_status, application_status, interview_round/mode/status, offer_status, joining_status, verification_status, etc." },
+          { name: "Admin, Org & Gig Lookups (35 tables)", area: "Phase 2 Domains", life: "Reference", pii: "Public", why: "13 Administration lookups (account_status, scope_type, audit_action...), 7 Org lookups (organisation_type, registration_type...), 15 Gig lookups (gig_pricing_type, gig_assignment_status...)." }
+        ],
+        relations: [
+          { from: "state", fk: "country_id", to: "country", card: "M:1", rule: "UQ(country_id, id) guarantees valid state-country pairing." },
+          { from: "city", fk: "(state_id, country_id)", to: "state", card: "M:1", rule: "Composite FK guarantees city belongs to a state in the same country." },
+          { from: "ui_translation", fk: "ui_label_id / language_id", to: "ui_label & language", card: "M:1", rule: "Unique translation per (label, language); single default UI language index." },
+          { from: "job_role", fk: "industry_id", to: "industry", card: "M:1", rule: "Optional industry grouping for standardized roles." }
+        ]
+      },
+      {
+        id: "profile",
+        num: "02",
+        name: "Profile",
+        phase: 1,
+        status: "done",
+        owner: "Neha (QA: Revanth)",
+        countLabel: "22 Tables",
+        summary: "Candidate identity, E.164 contacts, addresses, education, work experience, skills, immutable resume versions, portfolio projects, assessments, courses, and candidate activity history.",
+        connectsTo: ["master_data", "administration", "organisation", "jobs_apps"],
+        highlights: [
+          "10M-scale ready: BIGINT IDENTITY PKs, partial indexes WHERE deleted_at IS NULL, GIN pg_trgm on multilingual full_name, BRIN on history tables.",
+          "RLS policy on candidate_profile enforces Administration user_block so blocked employers/recruiters/consultants get 0 rows.",
+          "Recruiters are blocked by RLS from inserting candidate_profile rows on a candidate's behalf (Docket §3).",
+          "Immutable append-only history on resume_version, assessment_score, profile_completion_score, profile_view_history, and candidate_activity_log."
+        ],
+        tables: [
+          { name: "candidate_profile", area: "Core Identity", life: "Soft-Delete", pii: "Personal", why: "Canonical source of truth for candidate identity (1:1 with user_account); protected by RLS blocking & self-insert policies." },
+          { name: "candidate_contact", area: "Core Identity", life: "Soft-Delete", pii: "Personal", why: "Enforces E.164 phone regex + country pairing, lowercase unique active email, and 1 primary contact per type via partial UQ." },
+          { name: "candidate_address", area: "Core Identity", life: "Soft-Delete", pii: "Personal", why: "Stores structured addresses with paired latitude/longitude bounds (-90..90, -180..180) and 1 primary address." },
+          { name: "candidate_education & candidate_work_experience", area: "Background (2)", life: "Soft-Delete", pii: "Personal", why: "Tracks chronological degrees and employment with date-range CHECKs (end_date >= start_date; is_current implies end_date IS NULL)." },
+          { name: "candidate_skill & candidate_language", area: "Capabilities (2)", life: "Soft-Delete", pii: "Internal", why: "Skill-first recruiter sourcing index on (skill_id, years_experience DESC) and read/write/speak language proficiency." },
+          { name: "candidate_resume / resume_template / resume_version", area: "Resumes (3)", life: "Append-Only Ver", pii: "Personal", why: "Separates mutable resume container (1 primary) from immutable resume_version so submitted job applications always link to exact snapshots." },
+          { name: "candidate_work_preference & profile_project", area: "Prefs & Portfolio (2)", life: "Soft-Delete", pii: "Personal", why: "Captures preferred city/country/work type and min/max salary paired with currency (NULL = undisclosed, never 0)." },
+          { name: "assessment / candidate_assessment / assessment_score", area: "Assessments (3)", life: "Append-Only Score", pii: "Personal", why: "Tracks multi-attempt self-assessments with immutable percentage_score (0..100) records." },
+          { name: "course & course_enrolment", area: "Learning (2)", life: "Mutable", pii: "Personal", why: "Supports upskilling catalog and re-enrolment attempts with progress_percentage (0..100)." },
+          { name: "profile_completion_score / profile_view_history / candidate_activity_log", area: "History (3)", life: "Append-Only", pii: "Internal", why: "BRIN-indexed append-only logs for completion scoring, profile views (with optional wallet_ledger_entry_id), and candidate events." },
+          { name: "candidate_bookmark & referral_tracking", area: "Sourcing (2)", life: "Soft-Delete", pii: "Personal", why: "Tracks recruiter/org bookmarks and referrals with trigger trg_referral_no_self_referral preventing self-referrals." }
+        ],
+        relations: [
+          { from: "candidate_profile", fk: "user_account_id", to: "user_account", card: "1:1", rule: "Unique candidate profile per central Administration user account." },
+          { from: "resume_version", fk: "candidate_resume_id", to: "candidate_resume", card: "M:1", rule: "Immutable versioned snapshots referenced by job_application." },
+          { from: "profile_view_history", fk: "viewer_organisation_id", to: "organisation", card: "M:1", rule: "Attributes profile views to canonical organisation + optional wallet credit entry." },
+          { from: "referral_tracking", fk: "referred_job_requirement_id", to: "job_requirement", card: "M:1", rule: "Optional cross-module link to referred job; self-referral blocked by trigger." }
+        ]
+      },
+      {
+        id: "jobs_apps",
+        num: "03",
+        name: "Jobs & Applications",
+        phase: 1,
+        status: "done",
+        owner: "Thulasiram & Komal",
+        countLabel: "32 Tables",
+        summary: "End-to-end hiring pipeline: job requirements, headcount positions, screening questionnaires, 5M/100M-scale job applications, shortlists, interviews, offers, joining, and recruiter assignments.",
+        connectsTo: ["master_data", "profile", "organisation", "administration"],
+        highlights: [
+          "Headcount safety: fn_increment_filled_positions() uses SELECT ... FOR UPDATE so filled_positions <= number_of_openings under concurrent hires.",
+          "RLS on job_requirement enforces recruiter company isolation AND consultant openness (is_open_to_consultants = TRUE).",
+          "Cross-table triggers verify questionnaire answers match the applied job, enforce single-choice cardinality, and verify shortlist job/candidate match.",
+          "job_recruiter_assignment uses btree_gist EXCLUDE to block overlapping periods and validates active membership in organisation_recruiter."
+        ],
+        tables: [
+          { name: "job_requirement & job_position", area: "Job Posting (2)", life: "Soft-Delete", pii: "Internal", why: "Core org-owned job posting (salary/exp ranges, consultant openness flag) paired with headcount capacity tracking." },
+          { name: "job_requirement_skill / qualification / location / language / benefit", area: "Job Specs (5)", life: "Mutable", pii: "Public", why: "Normalized job criteria with partial unique single primary location and zero free-text skill/language duplication." },
+          { name: "job_publish_history & job_status_history", area: "Job History (2)", life: "Append-Only", pii: "Internal", why: "Immutable audit trail of every publish/unpublish and open/hold/close transition." },
+          { name: "job_questionnaire / job_question / job_question_option", area: "Screening (3)", life: "Soft-Delete", pii: "Internal", why: "Ordered multilingual screening questions attached to job requirements with knockout option flags." },
+          { name: "job_application & application_status_history", area: "Core Pipeline (2)", life: "Soft-Del / Append-Only", pii: "Personal", why: "5M laptop / 100M full-scale tables; partial UQ blocks duplicate active applications; BRIN + composite indexes power employer pipeline views." },
+          { name: "application_answer / option / document / note", area: "App Details (4)", life: "Mutable / Soft-Del", pii: "Personal", why: "Trigger-guarded screening answers (single-choice cardinality enforced), supporting files, and visibility-scoped recruiter notes." },
+          { name: "job_shortlist & job_shortlist_candidate", area: "Shortlists (2)", life: "Soft-Delete", pii: "Internal", why: "Named job shortlists with trigger ensuring linked application matches both shortlist job and candidate." },
+          { name: "application_interview / feedback / participant", area: "Interviews (3)", life: "Soft-Delete", pii: "Internal", why: "Multi-round interview scheduling with source_timezone, panel attendance, and 0–10 structured ratings." },
+          { name: "application_offer / offer_revision / offer_status_history", area: "Offers (3)", life: "Soft-Del / Append-Only", pii: "Sensitive", why: "Single active offer per application (partial UQ), positive salary + currency, and immutable revision/status trails." },
+          { name: "candidate_joining & joining_document", area: "Onboarding (2)", life: "Mutable / Soft-Del", pii: "Sensitive", why: "1:1 joining record per application + onboarding documents reusing Master Data verification_status." },
+          { name: "candidate_job_search_history / bookmark / view_history & job_recruiter_assignment", area: "Activity & Assign (4)", life: "Append-Only / Effective", pii: "Internal", why: "BRIN-indexed candidate job search/view telemetry and GiST non-overlapping recruiter job assignments." }
+        ],
+        relations: [
+          { from: "job_requirement", fk: "organisation_id", to: "organisation", card: "M:1", rule: "Strict tenant ownership enforced via RLS." },
+          { from: "job_application", fk: "candidate_profile_id / job_requirement_id", to: "candidate_profile & job_requirement", card: "M:1", rule: "Partial UQ prevents duplicate active applications; pins resume_version_id." },
+          { from: "job_recruiter_assignment", fk: "job_requirement_id / recruiter_user_id", to: "job_requirement & user_account", card: "M:N", rule: "Trigger validates active mapping in organisation_recruiter; GiST prevents overlap." },
+          { from: "candidate_joining", fk: "job_application_id", to: "job_application", card: "1:1", rule: "Unique joining record per hired application." }
+        ]
+      },
+      {
+        id: "administration",
+        num: "04",
+        name: "Administration",
+        phase: 2,
+        status: "done",
+        owner: "Member A (Neha)",
+        countLabel: "12 Tables",
+        summary: "Central identity, Argon2id credentials, identity sessions, 9+ actor deny-by-default RBAC, append-only consent & monthly partitioned audit/error logs, and central privacy blocking.",
+        connectsTo: ["master_data", "organisation", "profile", "jobs_apps", "gig_marketplace"],
+        highlights: [
+          "11 / 11 live B33 tests passing on PostgreSQL 18.7—including 3 separate btree_gist exclusion constraints on user_role (account, org, unscoped).",
+          "Seeded non-login System Principal (user_account.id = 1) via deferred self-referencing created_by/updated_by FKs.",
+          "Monthly range-partitioned audit_log & system_error_log with composite PK (id, occurred_at), REVOKE UPDATE/DELETE/TRUNCATE, and SECURITY DEFINER fn_write_audit_log().",
+          "Deny-by-default fn_has_permission() validates active account + active session + active role window + active permission + exact scope."
+        ],
+        tables: [
+          { name: "user_account", area: "Identity", life: "Soft-Delete", pii: "Personal", why: "Single central identity for all 9+ actors; email_domain lowercase unique active login_email, E.164 phone/country pair, lockout & anonymised_at." },
+          { name: "user_credential", area: "Auth", life: "Bounded History", pii: "Sensitive", why: "Stores Argon2id hashes (never plaintext) with partial UQ allowing only 1 current credential per (user, type)." },
+          { name: "user_session", area: "Auth", life: "Purge (90d)", pii: "Sensitive", why: "SHA-256 token_hash_domain (CHAR(64)) identity sessions; Phase 3 Licences extends this table rather than duplicating sessions." },
+          { name: "consent_policy_version & user_consent", area: "Privacy (2)", life: "Soft-Del / Append-Only", pii: "Personal / Sensitive", why: "GiST non-overlapping policy versions per (type, language) + append-only grant/withdrawal events." },
+          { name: "access_role & permission", area: "RBAC (2)", life: "Soft-Deactivate", pii: "Public / Internal", why: "10 seeded roles (SUPER_ADMIN..GIG_WORKER) and granular module permissions; zero recruiter candidate-registration permissions." },
+          { name: "user_role & role_permission", area: "RBAC M:N (2)", life: "Retain History", pii: "Internal", why: "Trigger blocks persistent GUEST & enforces role scope; 3 GiST exclusions prevent overlapping role periods; partial UQ allows re-granting revoked permissions." },
+          { name: "audit_log & system_error_log", area: "Audit & Ops (2)", life: "Append-Only (Partitioned)", pii: "Sensitive", why: "Separate monthly range-partitioned tables for compliance audit vs operational diagnostics; size-bounded masked JSONB." },
+          { name: "user_block", area: "Blocking", life: "Soft-Delete", pii: "Personal", why: "XOR target (user OR organisation), no self-block, partial UQ active blocks; enforced across candidate_profile & gig_worker_profile via RLS." }
+        ],
+        relations: [
+          { from: "user_role", fk: "user_account_id / access_role_id", to: "user_account & access_role", card: "M:N", rule: "Effective-dated role assignment with account_id / organisation_id scope FKs." },
+          { from: "role_permission", fk: "access_role_id / permission_id", to: "access_role & permission", card: "M:N", rule: "Partial UQ active grant WHERE revoked_at IS NULL." },
+          { from: "user_consent", fk: "consent_policy_version_id", to: "consent_policy_version", card: "M:1", rule: "Pins every consent grant/withdrawal to the exact policy version & language." },
+          { from: "user_block", fk: "blocker_user_account_id -> blocked_user / org", to: "user_account & organisation", card: "M:1", rule: "Exactly one target (num_nonnulls = 1); overrides ordinary read permissions." }
+        ]
+      },
+      {
+        id: "organisation",
+        num: "05",
+        name: "Organisation & Account",
+        phase: 2,
+        status: "done",
+        owner: "Member B (Thulasiram)",
+        countLabel: "7 Tables + 1 View",
+        summary: "Tenant account boundary, unified employer/client/institution organisation model, composite-geo locations, encrypted tax registrations, immutable verifications, hierarchy, and authoritative recruiter mapping.",
+        connectsTo: ["master_data", "administration", "jobs_apps", "profile", "gig_marketplace"],
+        highlights: [
+          "12 / 12 live B34 tests passing on PostgreSQL 18.7—including cycle/depth > 5 hierarchy checks and multi-org simultaneous recruiter sync.",
+          "D6 Resolved: organisation_recruiter allows 1 recruiter to serve multiple organisations simultaneously (consultancy vs in-house) while GiST blocks same-org overlap.",
+          "Sensitive tax IDs (GSTIN/PAN/CIN/EIN) use ciphertext + 32-byte keyed HMAC + masked display; raw ciphertext/HMAC columns are revoked from talentra_app.",
+          "Account administrators reuse Administration user_role via security-invoker view v_account_administrator + last-admin protection (fn_revoke_account_admin)."
+        ],
+        tables: [
+          { name: "account", area: "Tenant Boundary", life: "Soft-Delete", pii: "Internal / Personal", why: "Separates commercial tenant ownership (future licences/subscriptions/wallets) from real-world organisations; unique canonical account_code." },
+          { name: "organisation", area: "Core Entity", life: "Soft-Delete", pii: "Internal / Public", why: "Unifies EMPLOYER, CLIENT, and INSTITUTION (campus TPO) into one canonical identity referenced by Jobs, Profile, Admin, and Gig." },
+          { name: "organisation_location", area: "Locations", life: "Soft-Delete", pii: "Personal", why: "Composite geo FKs (country, state) & (state, city) + row-locked trigger guaranteeing at most 1 active HEADQUARTERS per org." },
+          { name: "organisation_registration", area: "Compliance", life: "Soft-Delete", pii: "Sensitive", why: "Stores encrypted tax/company IDs + 32B HMAC (partial UQ prevents active duplicates) + masked display; UQ(organisation_id, id) feeds verification composite FK." },
+          { name: "organisation_verification", area: "Compliance", life: "Immutable Terminal", pii: "Sensitive", why: "Same-org composite FK to registration, provider idempotency partial UQ, and trigger blocking NOT_SUBMITTED & mutation of terminal decisions." },
+          { name: "organisation_hierarchy", area: "Corporate Tree", life: "Effective-Dated", pii: "Internal", why: "GiST enforces 1 parent/child/period; advisory-locked recursive CTE fn_set_organisation_parent() blocks cycles, cross-account links & depth > 5." },
+          { name: "organisation_recruiter", area: "Recruiter Map (D6)", life: "Effective-Dated", pii: "Personal", why: "Authoritative recruiter-org mapping; fn_assign_recruiter() atomically syncs Administration user_role & audit_log." },
+          { name: "v_account_administrator", area: "Derived View", life: "Read-Only View", pii: "Personal", why: "Security-invoker view over user_role (ACCOUNT_ADMIN)—zero duplicate admin table." }
+        ],
+        relations: [
+          { from: "organisation", fk: "account_id", to: "account", card: "M:1", rule: "Every organisation belongs to exactly 1 tenant account." },
+          { from: "organisation_recruiter", fk: "organisation_id / recruiter_user_account_id", to: "organisation & user_account", card: "M:N", rule: "1 recruiter can serve multiple orgs concurrently; GiST blocks same-pair overlap." },
+          { from: "organisation_verification", fk: "(organisation_id, organisation_registration_id)", to: "organisation_registration", card: "M:1", rule: "Composite FK guarantees verification cannot reference another org's registration." },
+          { from: "organisation_hierarchy", fk: "parent_organisation_id / child_organisation_id", to: "organisation", card: "M:1", rule: "Effective-dated parent-child tree; hierarchy never grants implicit data access." }
+        ]
+      },
+      {
+        id: "gig_marketplace",
+        num: "06",
+        name: "Gig Marketplace",
+        phase: 2,
+        status: "done",
+        owner: "Member C (Komal)",
+        countLabel: "14 Tables",
+        summary: "Dedicated short-duration gig subsystem: worker profiles, services & rates, availability, org gig requests, one-way applications, non-overlapping assignments, external handoff/earnings boundary, lists, and bidirectional ratings.",
+        connectsTo: ["master_data", "administration", "organisation"],
+        highlights: [
+          "8 / 8 live B35 tests passing on PostgreSQL 18.7—including cross-org blocking overlap rejection and adjacent [12:00, 15:00) acceptance.",
+          "Crown-jewel GiST exclusion on gig_assignment prevents overlapping blocking engagements for the same worker across all organisations.",
+          "Composite FKs guarantee gig_assignment matches its originating gig_application (app, req, worker) AND gig_request (req, org).",
+          "Transactional fn_accept_gig_application() locks gig_request FOR UPDATE (capacity), checks central user_block & org BLACKLIST, snapshots agreed terms, and logs status history + audit_log."
+        ],
+        tables: [
+          { name: "gig_worker_profile", area: "Worker Profile", life: "Soft-Delete", pii: "Personal", why: "Decoupled from candidate_profile (anchored to user_account) so gig workers can participate independently; privacy-by-default is_discoverable = FALSE." },
+          { name: "gig_worker_service & gig_worker_availability & gig_project", area: "Worker Offer (3)", life: "Soft-Delete", pii: "Personal / Sensitive", why: "Stores NUMERIC(19,4) service rates + currency, GiST-indexed UTC availability windows + time_zone_id, and gig portfolio entries." },
+          { name: "gig_request & gig_request_skill", area: "Requests (2)", life: "Soft-Delete", pii: "Internal / Sensitive", why: "Org-owned short-term gigs with fixed vs rate-based XOR pricing, composite geo FKs, time window, and positive required_worker_count." },
+          { name: "gig_application", area: "Applications", life: "Status Lifecycle", pii: "Personal", why: "One-way worker applications (no reverse bidding); UQ(id, gig_request_id, gig_worker_profile_id) enforces assignment composite FK." },
+          { name: "gig_assignment & gig_assignment_status_history", area: "Assignments (2)", life: "Lifecycle / Append-Only", pii: "Sensitive", why: "Snapshots agreed compensation, enforces btree_gist non-overlapping blocking windows, and records immutable status transitions." },
+          { name: "gig_handoff & gig_earning_reference", area: "External Boundary (2)", life: "Mutable / Append-Only", pii: "Sensitive", why: "Clean integration boundary to external fulfilment engine (idempotency keys, external refs, append-only estimated/total/projected earnings & correction lineage)." },
+          { name: "gig_worker_list & gig_worker_list_member", area: "Org Lists (2)", life: "Soft-Delete", pii: "Internal", why: "Organisation-owned FAVOURITE, SHORTLIST, and BLACKLIST collections with trigger blocking simultaneous FAVOURITE + BLACKLIST per org." },
+          { name: "gig_rating", area: "Feedback", life: "Append-Only", pii: "Personal", why: "Bidirectional 1–5 ratings (max 1 per direction per COMPLETED assignment) with composite org FK and participant validation trigger." }
+        ],
+        relations: [
+          { from: "gig_worker_profile", fk: "user_account_id", to: "user_account", card: "1:0..1", rule: "One active gig worker profile per central user account." },
+          { from: "gig_assignment", fk: "(gig_application_id, gig_request_id, gig_worker_profile_id)", to: "gig_application", card: "1:0..1", rule: "Composite FK makes mismatched assignment/request/worker rows impossible." },
+          { from: "gig_earning_reference", fk: "corrects_earning_reference_id", to: "gig_earning_reference", card: "M:1", rule: "Append-only self-FK correction lineage validated to same assignment & source." },
+          { from: "gig_rating", fk: "(gig_assignment_id, organisation_id)", to: "gig_assignment", card: "M:1 (1:0..2)", rule: "Bidirectional post-COMPLETED rating with subject XOR (worker vs org)." }
+        ]
+      },
+      {
+        id: "licences",
+        num: "07",
+        name: "Licences, Seats & Devices",
+        phase: 3,
+        status: "next",
+        owner: "Member A (Neha)",
+        countLabel: "Phase 3 Target",
+        summary: "Subscription licences (max_users > 0, max_devices_per_user > 0), seat allocation, registered devices, login attempts, and concurrent login device-limit enforcement extending user_session.",
+        connectsTo: ["administration", "organisation", "subscriptions"],
+        highlights: [
+          "Extends Administration's user_session—does NOT create a duplicate session table.",
+          "Will use transactional pg_advisory_xact_lock / FOR UPDATE at login to enforce max_devices_per_user under concurrent logins.",
+          "Limit-exceeded attempts and device revocations will write directly to Administration's append-only audit_log (Rule Group 9)."
+        ],
+        tables: [
+          { name: "subscription_licence & licence_seat_allocation", area: "Planned (Phase 3)", life: "Mutable", pii: "Internal", why: "Owned by account.id; stores positive integer limits for users and devices per user." },
+          { name: "registered_device & login_attempt & session_revocation_event", area: "Planned (Phase 3)", life: "Audit / History", pii: "Personal", why: "Tracks per-user devices and auditable revocation events linked to user_session." }
+        ],
+        relations: [
+          { from: "subscription_licence", fk: "account_id", to: "account", card: "M:1", rule: "Account is the commercial tenant ownership boundary." },
+          { from: "registered_device", fk: "user_account_id", to: "user_account", card: "M:1", rule: "Reuses central Administration user identity." }
+        ]
+      },
+      {
+        id: "sourcing",
+        num: "08",
+        name: "Sourcing & Consultants",
+        phase: 3,
+        status: "next",
+        owner: "Member B (Thulasiram)",
+        countLabel: "Phase 3 Target",
+        summary: "Consultant sourcing requests, employer accept/decline workflows, bulk outreach batches & recipients, and sourcing shortlists referencing Jobs & Applications.",
+        connectsTo: ["jobs_apps", "organisation", "profile"],
+        highlights: [
+          "Database trigger + RLS will enforce that consultants can only act on job_requirement rows where is_open_to_consultants = TRUE.",
+          "References existing job_shortlist in Jobs & Applications rather than duplicating shortlist structures."
+        ],
+        tables: [
+          { name: "consultant_sourcing_request", area: "Planned (Phase 3)", life: "Mutable", pii: "Internal", why: "Tracks freelance consultant requests to source for open job requirements and employer approval." },
+          { name: "outreach_batch & outreach_recipient & sourcing_shortlist_link", area: "Planned (Phase 3)", life: "Mutable / Log", pii: "Personal", why: "Supports bulk candidate outreach while enforcing candidate blocking and wallet credit consumption." }
+        ],
+        relations: [
+          { from: "consultant_sourcing_request", fk: "job_requirement_id", to: "job_requirement", card: "M:1", rule: "Requires job_requirement.is_open_to_consultants = TRUE." }
+        ]
+      },
+      {
+        id: "subscriptions",
+        num: "09",
+        name: "Subscriptions, Wallet & Pay",
+        phase: 3,
+        status: "next",
+        owner: "Member C (Komal)",
+        countLabel: "Phase 3 Target",
+        summary: "Plans, non-overlapping subscription periods (btree_gist), renewals, payment orders, invoices, refunds, append-only wallet ledger, and append-only profile download history.",
+        connectsTo: ["organisation", "licences", "profile"],
+        highlights: [
+          "Non-overlapping subscription_period per licence enforced via PostgreSQL EXCLUDE USING gist (Rule Group 10).",
+          "Upgrades Phase 1 stub wallet_ledger_entry into full append-only financial ledger with atomic credit deductions."
+        ],
+        tables: [
+          { name: "subscription_plan / period / entitlement", area: "Planned (Phase 3)", life: "Effective-Dated", pii: "Internal", why: "Commercial plans owned by account.id with GiST non-overlapping period protection." },
+          { name: "wallet_account / wallet_ledger_entry / payment_order / invoice / refund / profile_download_history", area: "Planned (Phase 3)", life: "Append-Only Ledger", pii: "Sensitive", why: "Append-only money & download history; corrections reference original entry, never UPDATE." }
+        ],
+        relations: [
+          { from: "wallet_account", fk: "account_id", to: "account", card: "1:1", rule: "Commercial wallet owned by tenant account." }
+        ]
+      },
+      {
+        id: "notifications",
+        num: "10",
+        name: "Notifications & Community",
+        phase: 4,
+        status: "next",
+        owner: "Member C (Komal)",
+        countLabel: "Phase 4 Target",
+        summary: "Notification/job-alert/language/privacy preferences, monthly partitioned high-volume notification_delivery, community posts & reactions, support tickets, FAQs, and referral events.",
+        connectsTo: ["administration", "master_data"],
+        highlights: [
+          "High-volume notification_delivery will use monthly range partitioning on created_at for fast writes and retention pruning.",
+          "Stores delivery status and preferences only—no unbounded message bodies beyond audit retention (Integration Boundary §6)."
+        ],
+        tables: [
+          { name: "notification_preference / job_alert_preference / user_privacy_setting", area: "Planned (Phase 4)", life: "Mutable", pii: "Personal", why: "User-level communication and privacy controls." },
+          { name: "notification_delivery / community_post / support_ticket / faq_entry", area: "Planned (Phase 4)", life: "Partitioned / Soft-Del", pii: "Internal", why: "High-throughput delivery telemetry and community/support workflows." }
+        ],
+        relations: [
+          { from: "notification_delivery", fk: "user_account_id", to: "user_account", card: "M:1", rule: "Monthly partitioned write path linked to central identity." }
+        ]
+      },
+      {
+        id: "analytics",
+        num: "11",
+        name: "Analytics & Reporting Marts",
+        phase: 4,
+        status: "next",
+        owner: "Member B (Thulasiram)",
+        countLabel: "Phase 4 Target",
+        summary: "Star schema inside dedicated analytics schema (dw_dim_*, dw_fact_*, mart_* materialized views) unifying hiring funnel, gig revenue reconciliation, credit burn, and SLA KPIs.",
+        connectsTo: ["jobs_apps", "gig_marketplace", "subscriptions", "organisation"],
+        highlights: [
+          "Follows Rule Group 8: analytical objects live in schema analytics with dw_ / mart_ prefixes, completely separated from OLTP tables.",
+          "Combines permanent Jobs & Gig Marketplace metrics through conformed dimensions without tangling transactional schemas."
+        ],
+        tables: [
+          { name: "analytics.dw_dim_date / location / organisation (SCD2) / skill", area: "Planned (Phase 4)", life: "Star Schema", pii: "Internal", why: "Conformed analytical dimensions with Slowly Changing Dimension Type 2 for orgs." },
+          { name: "analytics.dw_fact_application_funnel / gig_assignment / mart_*", area: "Planned (Phase 4)", life: "Materialized Views", pii: "Internal", why: "Pre-aggregated KPI marts refreshed via REFRESH MATERIALIZED VIEW CONCURRENTLY." }
+        ],
+        relations: [
+          { from: "analytics.dw_fact_application_funnel", fk: "dimension keys", to: "analytics.dw_dim_*", card: "M:1", rule: "Decoupled OLAP star schema powering executive KPIs." }
+        ]
+      }
+    ];
+
+    let selectedId = "organisation";
+    let activeTab = "overview";
+    let activePhase = "all";
+    let searchQuery = "";
+
+    const nodesGrid = document.getElementById("nodesGrid");
+    const linksSvg = document.getElementById("linksSvg");
+    const inspHead = document.getElementById("inspHead");
+    const inspBody = document.getElementById("inspBody");
+    const searchInput = document.getElementById("searchInput");
+
+    function renderGrid() {
+      nodesGrid.innerHTML = "";
+      const phases = [
+        { p: 1, label: "Phase 1 — Common Foundation (Completed & Live)" },
+        { p: 2, label: "Phase 2 — Individual Core Modules (Completed & Live)" },
+        { p: 3, label: "Phase 3 — Commercial, Licences & Sourcing (Upcoming)" },
+        { p: 4, label: "Phase 4 — Engagement & Analytics Marts (Upcoming)" }
+      ];
+
+      const selectedMod = MODULES.find(m => m.id === selectedId);
+      const connectedSet = new Set(selectedMod ? selectedMod.connectsTo : []);
+      MODULES.forEach(m => {
+        if (m.connectsTo.includes(selectedId)) connectedSet.add(m.id);
+      });
+
+      phases.forEach(group => {
+        if (activePhase !== "all" && String(group.p) !== activePhase) return;
+        const groupMods = MODULES.filter(m => m.phase === group.p);
+        if (!groupMods.length) return;
+
+        const div = document.createElement("div");
+        div.className = "phase-divider";
+        div.textContent = group.label;
+        nodesGrid.appendChild(div);
+
+        groupMods.forEach(m => {
+          const matchesSearch = !searchQuery ||
+            m.name.toLowerCase().includes(searchQuery) ||
+            m.tables.some(t => t.name.toLowerCase().includes(searchQuery) || t.why.toLowerCase().includes(searchQuery));
+
+          const el = document.createElement("div");
+          el.className = "mod-node" +
+            (m.status === "next" ? " upcoming" : "") +
+            (m.id === selectedId ? " selected" : "") +
+            (m.id !== selectedId && connectedSet.has(m.id) ? " connected" : "") +
+            (!matchesSearch ? " dimmed" : "");
+          el.dataset.id = m.id;
+          el.innerHTML = `
+            <div class="mod-top">
+              <span class="mod-num">MOD ${m.num}</span>
+              <span class="badge ${m.status === "done" ? "b-done" : "b-next"}">${m.status === "done" ? "Live Verified" : "Upcoming"}</span>
+            </div>
+            <div class="mod-name">${m.name}</div>
+            <div class="mod-meta">
+              <span>${m.owner.split(" ")[0]}</span>
+              <span class="mod-count">${m.countLabel}</span>
+            </div>
+          `;
+          el.addEventListener("click", () => {
+            selectedId = m.id;
+            renderGrid();
+            renderInspector();
+          });
+          nodesGrid.appendChild(el);
+        });
+      });
+
+      requestAnimationFrame(drawLinks);
+    }
+
+    function drawLinks() {
+      const wrapRect = document.getElementById("canvasWrap").getBoundingClientRect();
+      linksSvg.innerHTML = "";
+      const nodeEls = {};
+      document.querySelectorAll(".mod-node").forEach(el => {
+        const r = el.getBoundingClientRect();
+        nodeEls[el.dataset.id] = {
+          x: r.left - wrapRect.left + r.width / 2,
+          y: r.top - wrapRect.top + r.height / 2
+        };
+      });
+
+      const drawn = new Set();
+      MODULES.forEach(m => {
+        if (!nodeEls[m.id]) return;
+        m.connectsTo.forEach(targetId => {
+          if (!nodeEls[targetId]) return;
+          const pairKey = [m.id, targetId].sort().join("--");
+          if (drawn.has(pairKey)) return;
+          drawn.add(pairKey);
+
+          const a = nodeEls[m.id];
+          const b = nodeEls[targetId];
+          const isHighlight = (m.id === selectedId || targetId === selectedId);
+
+          const midX = (a.x + b.x) / 2;
+          const midY = (a.y + b.y) / 2 - 14;
+          const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+          path.setAttribute("d", `M ${a.x} ${a.y} Q ${midX} ${midY} ${b.x} ${b.y}`);
+          path.setAttribute("class", "link-line" + (isHighlight ? " highlight" : ""));
+          linksSvg.appendChild(path);
+        });
+      });
+    }
+
+    function renderInspector() {
+      const m = MODULES.find(x => x.id === selectedId);
+      if (!m) return;
+
+      inspHead.innerHTML = `
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+          <span class="badge ${m.status === "done" ? "b-done" : "b-next"}">Phase ${m.phase} &bull; ${m.status === "done" ? "Implemented &amp; Verified" : "Scheduled"}</span>
+          <span class="badge b-blue">${m.countLabel}</span>
+        </div>
+        <h2>${m.num}. ${m.name}</h2>
+        <div class="insp-sub"><strong>Owner:</strong> ${m.owner} &mdash; ${m.summary}</div>
+      `;
+
+      document.querySelectorAll(".tab-btn").forEach(btn => {
+        btn.classList.toggle("active", btn.dataset.tab === activeTab);
+      });
+
+      if (activeTab === "overview") {
+        inspBody.innerHTML = `
+          <div class="section-lbl">Key Architectural Highlights</div>
+          <ul class="highlight-list">
+            ${m.highlights.map(h => `<li>${h}</li>`).join("")}
+          </ul>
+          <div class="section-lbl">Connected Modules (${m.connectsTo.length})</div>
+          <div style="display:flex;flex-wrap:wrap;gap:7px;">
+            ${m.connectsTo.map(cid => {
+              const cm = MODULES.find(x => x.id === cid);
+              return cm ? `<button class="pill" style="font-size:0.75rem;padding:5px 11px;" onclick="selectModule('${cm.id}')">&rarr; ${cm.name}</button>` : "";
+            }).join("")}
+          </div>
+        `;
+      } else if (activeTab === "tables") {
+        inspBody.innerHTML = `
+          <div class="section-lbl">Tables &amp; Why We Took Them (${m.tables.length} groups / entities)</div>
+          ${m.tables.map(t => {
+            const isMatch = searchQuery && (t.name.toLowerCase().includes(searchQuery) || t.why.toLowerCase().includes(searchQuery));
+            return `
+              <div class="tbl-card ${isMatch ? "match" : ""}">
+                <div class="tbl-head">
+                  <span class="tbl-name">${t.name}</span>
+                  <div style="display:flex;gap:5px;flex-wrap:wrap;">
+                    <span class="badge b-indigo">${t.life}</span>
+                    <span class="badge ${t.pii.includes("Sensitive") ? "b-rose" : "b-gray"}">${t.pii}</span>
+                  </div>
+                </div>
+                <div class="tbl-why"><strong>Why taken:</strong> ${t.why}</div>
+              </div>
+            `;
+          }).join("")}
+        `;
+      } else {
+        inspBody.innerHTML = `
+          <div class="section-lbl">Key Enforced Relationships (ON DELETE RESTRICT)</div>
+          ${m.relations.map(r => `
+            <div class="rel-card">
+              <div class="rel-flow">
+                <span>${r.from}</span>
+                <span class="rel-arrow">&rarr;</span>
+                <span>${r.to}</span>
+                <span class="badge b-blue">${r.card}</span>
+              </div>
+              <div style="color:var(--text-muted);font-size:0.76rem;margin-bottom:4px;">FK: <code>${r.fk}</code></div>
+              <div style="color:var(--text-2);">${r.rule}</div>
+            </div>
+          `).join("")}
+        `;
+      }
+    }
+
+    window.selectModule = function (id) {
+      selectedId = id;
+      activeTab = "overview";
+      renderGrid();
+      renderInspector();
+    };
+
+    // Event bindings
+    document.querySelectorAll("#inspTabs .tab-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        activeTab = btn.dataset.tab;
+        renderInspector();
+      });
+    });
+
+    document.querySelectorAll("#phaseFilters .pill").forEach(btn => {
+      btn.addEventListener("click", () => {
+        activePhase = btn.dataset.phase;
+        document.querySelectorAll("#phaseFilters .pill").forEach(p => p.classList.toggle("active", p === btn));
+        renderGrid();
+      });
+    });
+
+    searchInput.addEventListener("input", (e) => {
+      searchQuery = e.target.value.trim().toLowerCase();
+      if (searchQuery) {
+        const hit = MODULES.find(m =>
+          m.name.toLowerCase().includes(searchQuery) ||
+          m.tables.some(t => t.name.toLowerCase().includes(searchQuery) || t.why.toLowerCase().includes(searchQuery))
+        );
+        if (hit) {
+          selectedId = hit.id;
+          activeTab = "tables";
+        }
+      }
+      renderGrid();
+      renderInspector();
+    });
+
+    window.addEventListener("resize", () => requestAnimationFrame(drawLinks));
+
+    // Initial render
+    renderGrid();
+    renderInspector();
+  </script>
+</body>
+</html>
